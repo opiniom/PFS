@@ -1,0 +1,10 @@
+.git
+.gradle
+.idea
+build
+work
+data
+.env
+**/local.properties
+mobile
+*.log

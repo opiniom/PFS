@@ -1,0 +1,1 @@
+ALTER TABLE accounts ADD COLUMN settlement_time VARCHAR(5) NOT NULL DEFAULT '21:00';

@@ -32,3 +32,18 @@ __pycache__/
 
 # PPT Master intermediate workspace (final exported PPTX lives in docs/presentation/)
 projects/
+work/
+
+local.properties
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/android/build/
+!mobile/android/gradle/wrapper/gradle-wrapper.jar
+
+# Local reports workspace, credentials and database exports
+tmp/
+.env.*
+!.env.example
+*.log
+*.pem
+*.key
