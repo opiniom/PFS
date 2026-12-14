@@ -1,11 +1,37 @@
 # PFS (Personal Financial Statement)
 
-**동명대학교 인공지능응용학과** Java 웹 프로그래밍 기말 프로젝트로 개발 예정인 **AI 목표 코칭 기반 반응형 웹 가계부 서비스**입니다.  
-가계부의 모든 기본 기능을 PC·모바일 반응형 웹으로 제공하며, **목표(금액·차·건물) 및 기간(10개월·1년·10년) 기반 AI 달성 가능성·월 저축액 플래너**와 **실시간 AI 과소비 잔소리**, **지정 시간 일일 정산 & 미정산 이월 시스템**을 핵심 차별점으로 제공합니다.
+**동명대학교 인공지능응용학과** Java 웹 프로그래밍 기말 프로젝트인 **목표 코칭 기반 반응형 웹 가계부**입니다. 수입·지출·환불·이체를 구분하고 월별 예산, 저축 목표와 일일 정산을 통해 지속적인 재무 관리를 돕습니다. 현재는 로컬 MVP이며, 외부 AI·휴대폰 자동 수집·운영 배포까지 완료된 서비스는 아닙니다.
+
+## 개발을 이어가기 전에
+
+1. [AGENTS.md](AGENTS.md)의 작업 규칙과 [PROGRESS.md](PROGRESS.md)의 상태·다음 작업을 읽습니다.
+2. 관련 코드와 `git status --short`, `git branch -vv`, `git log --oneline -10`을 확인합니다.
+3. [구조와 결정 이유](docs/ARCHITECTURE.md), [현재 API 명세](docs/API.md), [변경 이력](CHANGELOG.md)을 참고합니다.
+
+대화 기록 없이도 이 순서로 개발을 재개할 수 있도록 관리합니다. 초기 기획과 현재 구현이 다르면 실제 소스와 최신 테스트를 우선하고 문서를 수정합니다.
+
+## 실행 방법
+
+Java 17과 Git이 필요합니다. Gradle은 저장소의 Wrapper를 사용합니다.
+
+```powershell
+# 처음 받은 PC: 별도 MySQL 설정 없이 H2로 시작 (8081)
+.\scripts\Start-PFS.ps1 -Database h2
+# 브라우저: http://localhost:8081/ 에서 새 계정 생성
+
+# 테스트와 실행 파일 생성
+.\gradlew.bat test bootJar --no-daemon
+```
+
+macOS/Linux에서는 `sh ./gradlew bootRun --args='--server.port=8081'`로 H2 실행이 가능합니다. 이 경로는 해당 OS 실기기에서 별도 확인해야 합니다. 옵션 없는 직접 `bootRun`의 기본 포트는 8080입니다.
+
+기존 MySQL 구성 PC에서는 `.\scripts\Start-PFS.ps1`을 사용합니다. 이 스크립트는 Git에 없는 `work/mysql-local.json` 설정을 요구합니다. 새 PC에는 개인 설정을 별도로 준비하거나 H2부터 사용하세요. [MySQL 안내](docs/MYSQL_LOCAL.md), [프로필 및 설정 구조](docs/ARCHITECTURE.md)를 참고하세요. `-Phone`은 LAN 수신 주소를 여는 옵션이며 인터넷 공개 기능이 아닙니다.
 
 > 현재 회원별 가계부 웹앱과 모바일 수집 테스트 기반이 구현되어 있습니다. [실행·개발 안내](docs/DEVELOPMENT.md), [휴대폰 연결](docs/MOBILE.md), [API 안내](docs/TRANSACTION_API.md)를 참고하세요. 실제 카드 자동 수집과 운영 배포는 별도 검증이 필요합니다.
 
 ## 현재 구현 상태 (2026-12-10)
+
+- [무료 고정 HTTPS 외부 수신](docs/REMOTE_ACCESS.md)은 연결 및 가상 요청 검증을 마쳤습니다. 휴대폰 LTE/5G 실기기·재시작·자동 시작 검증은 남아 있습니다. 수신 API만 연결하며 웹앱 전체를 공개하지 않습니다.
 
 - 구현: 회원 인증, 사용자별 거래 CRUD, 월별 집계·예산, 저축 목표, 정산 처리, 반복 거래 수동 반영, 규칙 기반 코칭.
 - 실행 환경: Java 17, Spring Boot 4.2, Spring Security/JPA, 정적 HTML·CSS·JavaScript, 로컬 MySQL 8.4 및 H2 테스트.
