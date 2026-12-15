@@ -13,22 +13,63 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class AiCoachTests {
     PlanningController.Summary summary(){return new PlanningController.Summary("2026-12",new BigDecimal("10000"),new BigDecimal("3000"),new BigDecimal("7000"),null,null,Map.of("FOOD",new BigDecimal("3000")),0,0);}
-    @Test void disabledAndNoConsentNeverMakeNetworkRequests(){
-        var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();var service=new AiCoach(new MockEnvironment(),builder.build());
-        assertFalse(service.available());assertEquals(400,assertThrows(ResponseStatusException.class,()->service.explain(false,summary())).getStatusCode().value());assertEquals(503,assertThrows(ResponseStatusException.class,()->service.explain(true,summary())).getStatusCode().value());server.verify();
+    @Test void disabledOrCloudOrNoConsentNeverCallsProvider() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        var env = new MockEnvironment().withProperty("pfs.ai.enabled","false");
+        var service = new AiCoach(env,builder.build());
+        assertTrue(service.explain(true,summary()).isEmpty());
+        env.setProperty("pfs.ai.enabled","true");
+        assertEquals(400,assertThrows(ResponseStatusException.class,
+            () -> service.explain(false,summary())).getStatusCode().value());
+        env.setProperty("pfs.ai.model","qwen3:cloud");
+        assertFalse(service.available());
+        server.verify();
     }
-    @Test void sendsOnlyAggregateDataAndReadsResponseWithMockProvider(){
-        var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();
-        server.expect(requestTo("https://api.openai.com/v1/responses")).andExpect(header("Authorization","Bearer test-key"))
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("\"store\":false")))
+
+    @Test void sendsOnlyAggregateDataAndReadsResponse() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://127.0.0.1:11434/api/chat"))
+            .andExpect(headerDoesNotExist("Authorization"))
+            .andExpect(jsonPath("$.model").value("qwen3:14b"))
+            .andExpect(jsonPath("$.think").value(false))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("미설정")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("10000"))))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("merchant"))))
-            .andRespond(withSuccess("{\"output\":[{\"content\":[{\"type\":\"output_text\",\"text\":\"가상 요약입니다.\"}]}]}",org.springframework.http.MediaType.APPLICATION_JSON));
-        var env=new MockEnvironment().withProperty("pfs.ai.enabled","true").withProperty("pfs.ai.key","test-key").withProperty("pfs.ai.model","test-model");
-        assertEquals("가상 요약입니다.",new AiCoach(env,builder.build()).explain(true,summary()));server.verify();
+            .andRespond(withSuccess("{\"done\":true,\"message\":{\"content\":\"가상 요약입니다.\"}}",org.springframework.http.MediaType.APPLICATION_JSON));
+        assertEquals("가상 요약입니다.",new AiCoach(new MockEnvironment(),builder.build()).explain(true,summary()).orElseThrow());
+        server.verify();
     }
-    @Test void providerFailureDoesNotLeakKeyOrResponse(){
-        var builder=RestClient.builder();var server=MockRestServiceServer.bindTo(builder).build();server.expect(requestTo("https://api.openai.com/v1/responses")).andRespond(withServerError());
-        var env=new MockEnvironment().withProperty("pfs.ai.enabled","true").withProperty("pfs.ai.key","secret-test").withProperty("pfs.ai.model","test-model");
-        var error=assertThrows(ResponseStatusException.class,()->new AiCoach(env,builder.build()).explain(true,summary()));assertEquals(502,error.getStatusCode().value());assertFalse(error.toString().contains("secret-test"));server.verify();
+
+    @Test void failureReturnsExistingRules() {
+        var builder = RestClient.builder();
+        var server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://127.0.0.1:11434/api/chat"))
+            .andExpect(jsonPath("$.model").value("qwen3:8b")).andRespond(withServerError());
+        var service = new AiCoach(new MockEnvironment().withProperty("pfs.ai.model","qwen3:8b"),builder.build());
+        var planning = org.mockito.Mockito.mock(PlanningController.class);
+        var user = org.mockito.Mockito.mock(UserPrincipal.class);
+        org.mockito.Mockito.when(planning.summarize(user.id(), java.time.YearMonth.of(2026,12))).thenReturn(summary());
+        org.mockito.Mockito.when(planning.coaching(user,"2026-12")).thenReturn(Map.of("messages",java.util.List.of("가상 조언")));
+        var result = new AiController(service,planning).explain(user,new AiController.Request(true,"2026-12"));
+        assertEquals("RULE_BASED",result.get("mode"));
+        assertTrue(result.get("text").contains("가상 조언"));
+        server.verify();
+    }
+    @Test void incompleteOrInvalidAnswersFallBack() {
+        for (String body : java.util.List.of("{}", "not JSON",
+                "{\"done\":true,\"message\":{\"content\":\"예산을 초과했어요.\"}}",
+                "{\"done\":true,\"message\":{\"content\":\"100원 더 쓰세요.\"}}",
+                "{\"done\":true,\"message\":{\"content\":\" \"}}",
+                "{\"done\":false,\"message\":{\"content\":\"미완성\"}}",
+                "{\"done\":true,\"done_reason\":\"length\",\"message\":{\"content\":\"미완성\"}}")) {
+            var builder = RestClient.builder();
+            var server = MockRestServiceServer.bindTo(builder).build();
+            server.expect(requestTo("http://127.0.0.1:11434/api/chat"))
+                .andRespond(withSuccess(body,org.springframework.http.MediaType.APPLICATION_JSON));
+            assertTrue(new AiCoach(new MockEnvironment(),builder.build()).explain(true,summary()).isEmpty());
+            server.verify();
+        }
     }
 }

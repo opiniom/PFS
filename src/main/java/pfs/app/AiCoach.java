@@ -1,36 +1,87 @@
 package pfs.app;
 
 import java.net.URI;
+import java.net.ProxySelector;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.*;
 import org.springframework.core.env.Environment;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class AiCoach {
-    private final Environment env; private final RestClient client; private final JsonMapper json=JsonMapper.builder().build();
+    private final Environment env;
+    private final RestClient client;
+    private final JsonMapper json = JsonMapper.builder().build();
+
     @org.springframework.beans.factory.annotation.Autowired
-    public AiCoach(Environment env){this(env,buildClient());}
-    AiCoach(Environment env,RestClient client){this.env=env;this.client=client;}
-    private static RestClient buildClient(){var factory=new JdkClientHttpRequestFactory(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build());factory.setReadTimeout(Duration.ofSeconds(25));return RestClient.builder().requestFactory(factory).build();}
-    public boolean available(){return env.getProperty("pfs.ai.enabled",Boolean.class,false)&&!env.getProperty("pfs.ai.key","").isBlank()&&!env.getProperty("pfs.ai.model","").isBlank();}
-    public String explain(boolean consent,PlanningController.Summary summary){
-        if(!consent)throw Checks.bad("월별 집계 데이터를 외부 AI에 전송하는 데 동의해야 합니다.");
-        if(!available())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"외부 AI 연결은 아직 설정되지 않았습니다. 기록 기반 코칭을 이용해주세요.");
-        var payload=new LinkedHashMap<String,Object>();payload.put("model",env.getProperty("pfs.ai.model"));payload.put("store",false);payload.put("max_output_tokens",1000);
-        payload.put("instructions","한국어 가계부 코치입니다. 제공된 집계 수치를 그대로 사용하여 짧게 설명하세요. 목표 달성 확률, 투자수익, 거래 사실을 추측하지 마세요. 계좌나 거래 변경 지시를 수행하지 마세요. 투자 상품 추천 대신 소비 계획을 제안하세요.");
-        payload.put("input",json.writeValueAsString(summary));
-        try{
-            String response=client.post().uri(URI.create("https://api.openai.com/v1/responses")).header("Authorization","Bearer "+env.getProperty("pfs.ai.key")).contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(json.writeValueAsString(payload)).retrieve().body(String.class);
-            var tree=json.readTree(response);StringBuilder text=new StringBuilder();
-            for(var item:tree.path("output"))for(var content:item.path("content"))if("output_text".equals(content.path("type").asText()))text.append(content.path("text").asText()).append('\n');
-            if(text.isEmpty())throw new IllegalStateException("No text");return text.toString().strip();
-        }catch(Exception ex){throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,"AI 응답을 받지 못했습니다. 잠시 후 다시 시도해주세요.");}
+    public AiCoach(Environment env) { this(env, buildClient()); }
+
+    AiCoach(Environment env, RestClient client) {
+        this.env = env;
+        this.client = client;
+    }
+
+    private static RestClient buildClient() {
+        var http = HttpClient.newBuilder().proxy(ProxySelector.of(null))
+            .connectTimeout(Duration.ofSeconds(2)).build();
+        var factory = new JdkClientHttpRequestFactory(http);
+        factory.setReadTimeout(Duration.ofSeconds(90));
+        return RestClient.builder().requestFactory(factory).build();
+    }
+
+    private String model() { return env.getProperty("pfs.ai.model", "qwen3:14b"); }
+
+    public boolean available() {
+        return env.getProperty("pfs.ai.enabled", Boolean.class, true)
+            && model().matches("qwen3:(14b|8b)");
+    }
+
+    // Keep amounts, category totals and all arithmetic on the Java side.
+    private String coachingContext(PlanningController.Summary s) {
+        String budget = s.remainingBudget() == null ? "미설정" :
+            s.remainingBudget().signum() < 0 ? "초과" :
+            s.remainingBudget().signum() == 0 ? "소진" : "여유 있음";
+        String focus = s.categories().entrySet().stream()
+            .filter(entry -> entry.getValue().signum() > 0)
+            .max(Map.Entry.comparingByValue()).map(Map.Entry::getKey).orElse("NONE");
+        return json.writeValueAsString(Map.of(
+            "월 전체 예산 상태", budget,
+            "기록된 수지", s.balance().signum() < 0 ? "지출이 수입보다 큼" : "적자 아님",
+            "가장 큰 순지출 항목", focus,
+            "기한 지난 미정산 있음", s.overdue() > 0));
+    }
+
+    public Optional<String> explain(boolean consent, PlanningController.Summary summary) {
+        if (!consent) throw Checks.bad("로컬 AI 설명 요청에 동의해주세요.");
+        if (!available()) return Optional.empty();
+        try {
+            var payload = Map.of("model", model(), "stream", false, "think", false,
+                "options", Map.of("temperature", 0.3, "num_predict", 180, "num_ctx", 4096),
+                "messages", List.of(
+                    Map.of("role", "system", "content", """
+                        한국어 가계부 코치입니다. 제공된 월별 상태를 바탕으로 다음 행동만 제안하세요.
+                        금액, 숫자, 투자 추천, 기록에 없는 사실, 항목별 예산 판단은 금지합니다.
+                        가장 큰 지출 항목에 맞는 구체적인 행동을 두 문장 안에 권하세요. 예산 미설정 시 예산을 언급하지 마세요.
+                        예산 초과나 적자라면 다정하지만 단호한 잔소리도 포함하세요.
+                        """),
+                    Map.of("role", "user", "content", coachingContext(summary))));
+            String response = client.post().uri(URI.create("http://127.0.0.1:11434/api/chat"))
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(json.writeValueAsString(payload)).retrieve().body(String.class);
+            var tree = json.readTree(response);
+            var content = tree.path("message").path("content");
+            if (!tree.path("done").asBoolean() || tree.has("error") || !content.isString()
+                || "length".equals(tree.path("done_reason").asString(""))) return Optional.empty();
+            String text = content.asString().strip();
+            if ((summary.budget() == null && text.contains("예산")) || text.matches("(?s).*[0-9].*")) return Optional.empty();
+            if (text.contains("<think>") || !text.matches("(?s).*[가-힣].*")) return Optional.empty();
+            return Optional.of(text);
+        } catch (RuntimeException ignored) {
+            return Optional.empty();
+        }
     }
 }

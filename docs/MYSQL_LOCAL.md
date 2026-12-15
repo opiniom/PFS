@@ -2,10 +2,12 @@
 
 2026-12-10부터 시작 스크립트의 기본 DB는 MySQL `pfs_local`이다. MySQL 8.4.9 Windows 서비스 `MySQL84`를 사용하며 Docker는 필요하지 않다. 무료 MySQL Workbench 26.10.0.1을 설치했다.
 
+> 미니 PC의 노트북 DB 이관은 미완료다. 아래 과거 이관 기록은 미니 PC의 이관 증빙이 아니다. [운영 절차](MINI_PC.md)를 참고한다.
+
 ## 실행 / 동시 조회
 
 ```powershell
-.\scripts\Start-PFS.ps1 -Phone -Port 8081
+.\scripts\Start-PFS.ps1 -Port 8081
 .\scripts\View-DB.ps1
 ```
 

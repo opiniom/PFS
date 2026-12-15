@@ -62,15 +62,11 @@ eventId는 선택 값입니다. 생략 시 capturedAt(또는 호환 필드 paidA
 동일 ID로 내용이 다르면 409입니다. 수정·삭제 후 원래 요청을 재전송해도 새 거래를 만들지 않습니다.
 삭제는 표시상 삭제이며 중복 판별 키는 보존됩니다.
 
-## 외부 AI
+## 로컬 AI
 
-기본값은 비활성화이고 기록 기반 코칭만 사용합니다. 실제 외부 API를 호출하지 않았습니다.
-서버 환경변수 `PFS_AI_ENABLED=true`, `PFS_AI_KEY`, `PFS_AI_MODEL`이 설정되면 AI 설명 버튼이 나타납니다.
-버튼을 눌러 데이터 전송에 동의해야 월별 집계만 OpenAI Responses API로 전송합니다.
-계정 식별자·가맹점·개별 거래·메모·목표 이름은 보내지 않습니다. `store=false`를 설정합니다.
-실제 요금·모델 사용 가능 여부는 사용자가 선택한 계정에서 확인해야 합니다.
-연결부는 모의 응답으로 성공·미설정·동의 누락·실패를 테스트했습니다.
-참고: https://developers.openai.com/api/reference/resources/responses/methods/create
+[미니 PC 운영 절차](MINI_PC.md)를 참고한다. 기본 활성화하며 PFS_AI_ENABLED=false로 끈다. PFS_AI_MODEL은 qwen3:14b 또는 qwen3:8b만 허용한다. 키는 필요 없다.
+
+POST /api/coaching/ai는 인증과 동의를 확인하고 Java가 월별 Summary에서 계산한 전체 예산 상태, 적자 여부, 최대 순지출 항목과 기한 지난 미정산 여부만 127.0.0.1:11434/api/chat으로 전달한다. 금액, 계정, 가맹점, 개별 거래, 메모, 목표 이름은 제외한다. LOCAL_AI 또는 실패 시 RULE_BASED 모드와 text를 반환한다. 거래 저장 경로는 별개다.
 
 ## 테스트
 

@@ -17,7 +17,10 @@ repositories {
 	mavenCentral()
 }
 
+configurations { mockitoAgent }
+
 dependencies {
+    mockitoAgent('org.mockito:mockito-core') { transitive = false }
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
 	runtimeOnly 'org.flywaydb:flyway-mysql'
@@ -36,6 +39,7 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+    jvmArgs "-javaagent:${configurations.mockitoAgent.singleFile}"
 }
 
 sourceSets { test { java { srcDir 'mobile/android/parser/src/main/java' } } }
