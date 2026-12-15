@@ -161,6 +161,11 @@ class StatementTests {
         assertEquals(1,send(BASE+"/confirm",alice,one,200).get("added").asInt());
         assertEquals(1,preview(session,alice,sample,200).get("duplicates").size());
     }
+    @Test void missingWorkbookExplainsUploadFailure() throws Exception {
+        var result=mvc.perform(multipart(BASE+"/preview").file("unlock",new byte[0])
+            .session(session).with(user(alice)).with(csrf())).andExpect(status().isBadRequest()).andReturn();
+        assertTrue(bodyJson(result).path("message").asText().contains("파일 전송"));
+    }
     JsonNode excel(byte[] bytes,String unlock,int code)throws Exception{
         var result=mvc.perform(multipart(BASE+"/preview").file(new org.springframework.mock.web.MockMultipartFile("file","statement.xlsx","application/octet-stream",bytes))
             .file("unlock",unlock.getBytes())

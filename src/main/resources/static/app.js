@@ -114,18 +114,23 @@ $('#preview').onclick=async e=>{
   clearDraft();const id=uploadRequest,file=fileBox.files[0],b=e.currentTarget;
   const excel=file?.name.toLowerCase().endsWith('.xlsx');
   if(!file||(!excel&&!file.name.toLowerCase().endsWith('.csv'))||!file.size||file.size>(excel?2097152:524288))return toast('토스 XLSX 2 MiB 이하 또는 CSV 512 KiB 이하를 선택하세요.');
-  let options={method:'POST',headers:{'Content-Type':'text/csv'},body:file};
-  if(excel){
-    if(!xlsxAlias.value.trim())return toast('계좌 별칭을 입력하세요.');
-    const body=new FormData();
-    body.append('file',file,'statement.xlsx');
-    body.append('unlock',new Blob([unlock.value],{type:'application/octet-stream'}),'unlock');
-    body.append('alias',new Blob([xlsxAlias.value.trim()],{type:'text/plain;charset=UTF-8'}),'alias');
-    unlock.value='';
-    options={method:'POST',body};
-  }
+  if(excel&&!xlsxAlias.value.trim())return toast('계좌 별칭을 입력하세요.');
   b.disabled=true;
   try{
+    let options={method:'POST',headers:{'Content-Type':'text/csv'},body:file};
+    if(excel){
+      const body=new FormData();
+      body.append('unlock',new Blob([unlock.value],{type:'application/octet-stream'}),'unlock');
+      unlock.value='';
+      $('#import-info').textContent='엑셀 파일을 읽고 있어요…';
+      const bytes=await file.arrayBuffer().catch(()=>null);
+      if(id!==uploadRequest)return;
+      if(!bytes||bytes.byteLength!==file.size)throw new Error('파일을 읽지 못했어요. 파일 앱의 ‘나의 iPhone’에 저장한 뒤 다시 선택하세요.');
+      body.append('file',new Blob([bytes],{type:'application/octet-stream'}),'statement.xlsx');
+      body.append('alias',new Blob([xlsxAlias.value.trim()],{type:'text/plain;charset=UTF-8'}),'alias');
+      options={method:'POST',body};
+      $('#import-info').textContent='거래내역을 확인하고 있어요…';
+    }
     const data=await api('/statements/preview',options);
     if(id!==uploadRequest)return;
     const rows=data.rows.map(row=>reviewRow(row,data.duplicates.includes(row.line)));

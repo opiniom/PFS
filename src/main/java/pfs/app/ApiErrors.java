@@ -8,6 +8,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice
 public class ApiErrors {
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    ResponseEntity<Map<String,String>> missingPart(){
+        return ResponseEntity.badRequest().body(Map.of("message","파일 전송이 불완전해요. 기기에 저장한 파일을 다시 선택하고 암호를 다시 입력하세요."));
+    }
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<Map<String,String>> status(ResponseStatusException e){return ResponseEntity.status(e.getStatusCode()).body(Map.of("message",e.getReason()==null?"요청을 확인해주세요.":e.getReason()));}
     @ExceptionHandler({org.springframework.http.converter.HttpMessageNotReadableException.class,org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class})

@@ -15,3 +15,8 @@
 .week-summary div{flex:1 1 145px;background:#edf6f1;color:#124c39;padding:16px;border-radius:14px}
 .week-summary strong{display:block;font-size:1.24rem;overflow-wrap:anywhere}
 #weekly-results p,#weekly-feedback,#import-info{line-height:1.7;overflow-wrap:anywhere}
+
+#statement-picker{flex:1 1 100%;min-width:0;max-width:100%}
+#statement-picker label,#statement-file{display:block;box-sizing:border-box;width:100%;min-height:48px;cursor:pointer;touch-action:auto;font-size:16px}
+#statement-picker label{padding:13px 8px;text-align:center;background:#16584c;color:white;border-radius:12px}
+#statement-file{margin-top:8px}

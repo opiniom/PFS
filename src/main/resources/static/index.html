@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#145943"><title>PFS · 나의 돈, 나의 계획</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icons/app-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#145943"><title>PFS · 나의 돈, 나의 계획</title><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/icons/app-192.png"><link rel="manifest" href="/manifest.webmanifest"><link rel="stylesheet" href="/style.css"><script src="/app.js?v=upload2" defer></script></head>
 <body>
 <div id="auth-screen" class="auth-layout">
   <section class="auth-story"><a class="brand" href="/">pfs<span>PERSONAL FINANCIAL STATEMENT</span></a><div><p class="eyebrow">작은 기록이 만드는 변화</p><h1>오늘의 소비를<br>내일의 계획으로.</h1><p>수입과 지출을 차분히 정리하고,<br>나에게 중요한 목표를 준비하세요.</p><div class="story-grid"><div><b>01</b><span>기록하고</span></div><div><b>02</b><span>돌아보고</span></div><div><b>03</b><span>계획하기</span></div></div></div><small>당신의 속도로, 당신의 목표를 향해.</small></section>
@@ -23,7 +23,11 @@
       <p>토스 XLSX 2 MiB 이하 또는 가상 CSV 512 KiB 이하 · 최대 500건 · 한국 시간</p>
       <p class="caption">실제 계좌번호나 실명 대신 별칭을 사용하세요. 저장 전 입출금, 송금과 본인 이체 구분을 확인하세요.</p>
       <div class="statement-tools"><a href="/example.csv" download>가상 CSV 받기</a>
-      <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="거래내역서 선택" id="statement-file">
+      <div id="statement-picker">
+        <label for="statement-file">거래내역서 찾아보기</label>
+        <input type="file" id="statement-file" aria-describedby="picker-help">
+        <p class="caption" id="picker-help">아이폰에서는 먼저 파일 앱에 저장한 뒤 ‘파일 선택’에서 .xlsx 또는 .csv를 고르세요.</p>
+      </div>
       <div id="xlsx-fields" hidden>
         <label>계좌 별칭 · 매번 같은 별칭 사용<input id="xlsx-alias" maxlength="30" value="생활비" autocomplete="off"></label>
         <label>엑셀 열기 암호<input id="xlsx-unlock" type="password" autocomplete="off" maxlength="256" placeholder="암호가 없으면 비워두세요"></label>
