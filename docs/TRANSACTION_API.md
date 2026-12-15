@@ -13,10 +13,9 @@
 
 ## 거래
 
+수동 보정은 MANUAL만 허용한다. STATEMENT는 확인 API에서만 생성한다. 거래 유형과 집계는 [개발 문서](DEVELOPMENT.md)를 참고한다.
+
 - POST /api/transactions: 로그인 세션 + CSRF. amount, merchant 필수. kind/category/source/eventId/occurredAt/note 선택.
-- POST /api/ingest: Authorization: Bearer 기기키. amount, merchant, source 및 capturedAt(또는 paidAt) 필수. eventId는 선택이며 기존 eventId 클라이언트만 시각 생략 가능. 세션으로 대체 불가. [최종 수신 API 명세](INGEST_API.md) 참고.
-- source: 기기에서는 APPLE_PAY / IOS_NOTIFICATION / ANDROID_NOTIFICATION. 수동 입력은 MANUAL.
-- kind: EXPENSE, INCOME, TRANSFER, REFUND. 기본 EXPENSE.
 - category: FOOD, CAFE, TRANSPORT, SHOPPING, HOUSING, HEALTH, LEISURE, SALARY, OTHER.
 - eventId: 영문·숫자·점·밑줄·콜론·하이픈 1~128자. 재전송 시 그대로 사용.
 - occurredAt: ISO 8601 UTC/오프셋 시각. 기본 서버 수신 시각. 2000년 이전 및 하루 초과 미래 거부.
@@ -30,7 +29,7 @@
 eventId 없는 유사 요청은 별도 거래로 저장하고 중복 의심으로 표시합니다. 자동 차단하지 않습니다.
 동일 키의 내용 충돌이나 오래된 version 수정은 409입니다. 삭제된 거래의 재전송은 deleted=true로 기존 id를 반환합니다.
 
-## 계획·기기
+## 목표와 월별 코칭
 
 - GET /api/summary?month=YYYY-MM
 - PUT /api/budgets/{month}: {amount}
@@ -39,9 +38,13 @@ eventId 없는 유사 요청은 별도 거래로 저장하고 중복 의심으�
 - GET/PUT /api/preferences: {settlementTime:"21:00"}
 - GET /api/settlement/status
 - GET /api/coaching: 계산 기반 요약, 외부 전송 없음.
-- GET /api/coaching/ai/status, POST /api/coaching/ai: 서버 설정 및 consent:true 필요. 기본 비활성.
-- GET/POST /api/devices: 신규 등록은 {name}. 최초 발급 시에만 token 표시.
-- DELETE /api/devices/{id}: 키 사용 중지.
+- GET /api/coaching/ai/status, POST /api/coaching/ai: 서버 설정 및 consent:true 필요. 로컬 모델만 허용한다.
 
-모든 변경 요청은 브라우저 세션에서는 CSRF 토큰이 필요합니다. 예외는 기기 키 전용 /api/ingest뿐입니다.
-상세 실행·계산·미검증 범위는 DEVELOPMENT.md와 MOBILE.md를 참고하세요.
+모든 쓰기는 세션 및 CSRF 검증을 거친다.
+## 거래내역서와 주간 분석
+
+- POST /api/statements/preview — 본문에 text/csv 원본 바이트를 보낸다. 파일명은 보내지 않는다. 응답은 id, rows, duplicates(중복 행 번호)다. 인증과 CSRF 헤더가 모두 필요하다.
+- POST /api/statements/confirm — JSON으로 id, confirmed=true, rows를 보낸다. 행의 line, institution, reference, direction은 유지한다. time(한국 현지 ISO 일시), amount, merchant, kind, category는 수정할 수 있다. 선택하지 않은 행은 배열에서 뺀다. 결과는 added, duplicates 건수다.
+- GET /api/weekly?date=2026-12-13&goalId=1 — 날짜가 속한 주를 조회한다. goalId를 생략하면 목표 예측 없이 통계만 반환한다. 타인 목표는 404다.
+- POST /api/weekly/coach — date, goalId, consent=true로 요청한다. 거래 저장과 독립적으로 LOCAL_AI 또는 RULE_BASED 응답을 반환한다.
+- 잘못된 형식·만료·참조값 충돌은 400, 지원하지 않는 요청 미디어 유형은 415다. 파일을 다시 선택하면 이전 미리보기가 무효화된다.

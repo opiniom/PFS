@@ -24,10 +24,10 @@ class MySqlCompatibilityTests {
     @Test void mysqlMigrationsPersistenceAndIdempotencyWork(){
         var a=new Models.Account();a.email=UUID.randomUUID()+"@example.test";a.displayName="MYSQL TEST";a.passwordHash="test-only";a=accounts.saveAndFlush(a);
         var request=new LedgerService.Command(new BigDecimal("5000"),"MYSQL SYNTHETIC","MANUAL","mysql-event",null,null,null,null);
-        var first=ledger.create(a.id,"manual",request,false);var second=ledger.create(a.id,"manual",request,false);
+        var first=ledger.create(a.id,"manual",request);var second=ledger.create(a.id,"manual",request);
         assertFalse(first.duplicate());assertTrue(second.duplicate());assertEquals(first.entry().id,second.entry().id);
         assertEquals("21:00",accounts.findById(a.id).orElseThrow().settlementTime);
-        assertEquals(3,jdbc.queryForObject("select count(*) from flyway_schema_history where success=1",Integer.class));
+        assertEquals(4,jdbc.queryForObject("select count(*) from flyway_schema_history where success=1",Integer.class));
         assertEquals("MYSQL SYNTHETIC",ledger.find(a.id,first.entry().id).merchant);
     }
 }

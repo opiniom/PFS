@@ -18,8 +18,8 @@ public class PlanningController {
     public Summary summarize(Long owner,YearMonth month){
         BigDecimal income=BigDecimal.ZERO,expense=BigDecimal.ZERO;Map<String,BigDecimal> categories=new TreeMap<>();
         for(var e:ledger.monthEntries(owner,month)){
-            if(e.kind.equals("INCOME"))income=income.add(e.amount);
-            if(e.kind.equals("EXPENSE") || e.kind.equals("REFUND")){BigDecimal delta=e.kind.equals("REFUND")?e.amount.negate():e.amount;expense=expense.add(delta);categories.merge(e.category,delta,BigDecimal::add);}
+            if(e.kind.equals("INCOME") || e.kind.equals("REMIT_IN"))income=income.add(e.amount);
+            if(e.kind.equals("EXPENSE") || e.kind.equals("REMIT_OUT") || e.kind.equals("REFUND")){BigDecimal delta=e.kind.equals("REFUND")?e.amount.negate():e.amount;expense=expense.add(delta);categories.merge(e.category,delta,BigDecimal::add);}
         }
         BigDecimal budget=budgets.findByOwnerIdAndMonthKey(owner,month.toString()).map(b->b.amount).orElse(null);
         var pending=ledger.all(owner).stream().filter(e->!e.settled).toList();
@@ -63,7 +63,7 @@ public class PlanningController {
             var date=target.atDay(Math.min(r.dayOfMonth,target.lengthOfMonth()));
             if(date.isBefore(r.startsOn)||date.isAfter(LocalDate.now(LedgerService.ZONE)))continue;
             var command=new LedgerService.Command(r.amount,r.merchant,"RECURRING","rule-"+r.id+"-"+target,r.kind,r.category,date.atTime(12,0).atZone(LedgerService.ZONE).toInstant(),null);
-            if(!ledger.create(user.id(),"recurring",command,false).duplicate())added++;
+            if(!ledger.create(user.id(),"recurring",command).duplicate())added++;
         }
         return Map.of("added",added);
     }

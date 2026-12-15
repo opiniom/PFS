@@ -15,15 +15,6 @@ public final class Models {
         @Column(nullable=false) public Instant createdAt=Instant.now();
         @Column(nullable=false,length=5) public String settlementTime="21:00";
     }
-    @Entity @Table(name="devices")
-    public static class Device {
-        @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;
-        @Column(nullable=false) public Long ownerId;
-        @Column(nullable=false,length=60) public String name;
-        @Column(nullable=false,unique=true,length=64) public String tokenHash;
-        @Column(nullable=false) public boolean revoked=false;
-        @Column(nullable=false) public Instant createdAt=Instant.now();
-    }
     @Entity @Table(name="ledger_entries")
     public static class Entry {
         @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;
@@ -34,6 +25,7 @@ public final class Models {
         @Column(nullable=false,length=20) public String kind;
         @Column(nullable=false,length=30) public String category;
         @Column(nullable=false,length=32) public String source;
+        @Column(length=40) public String institution;
         @Column(nullable=false) public Instant occurredAt;
         @Column(nullable=false) public Instant receivedAt;
         @Column(length=500) public String note;

@@ -1,3 +1,5 @@
+> 과거 기획안 보존본. 현재 범위와 개발 순서는 [README](../README.md) 및 [개발 문서](DEVELOPMENT.md)를 따른다.
+
 # PFS (Personal Financial Statement) 프로젝트 기획서
 
 > **대학교 Java 웹 프로그래밍 기말 프로젝트 기획안**  

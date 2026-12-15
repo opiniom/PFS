@@ -1,6 +1,5 @@
 package pfs.app;
 
-import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.time.*;
 import java.util.*;
@@ -12,15 +11,13 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 public class LedgerController {
     private final LedgerService service;
-    private final IngestionService ingestion;
-    public LedgerController(LedgerService service,IngestionService ingestion){this.service=service;this.ingestion=ingestion;}
-    public record View(Long id,BigDecimal amount,String merchant,String kind,String category,String source,Instant occurredAt,Instant receivedAt,String note,boolean settled,long version,boolean deleted,Instant capturedAt,String timeBasis,boolean duplicateSuspected,Long duplicateOfId){
-        static View of(Models.Entry e){return new View(e.id,e.amount,e.merchant,e.kind,e.category,e.source,e.occurredAt,e.receivedAt,e.note,e.settled,e.version,e.deleted,e.capturedAt,e.timeBasis,e.duplicateSuspected,e.duplicateOfId);}
+    public LedgerController(LedgerService service){this.service=service;}
+    public record View(Long id,BigDecimal amount,String merchant,String kind,String category,String source,Instant occurredAt,Instant receivedAt,String note,boolean settled,long version,boolean deleted,Instant capturedAt,String timeBasis,boolean duplicateSuspected,Long duplicateOfId,String institution){
+        static View of(Models.Entry e){return new View(e.id,e.amount,e.merchant,e.kind,e.category,e.source,e.occurredAt,e.receivedAt,e.note,e.settled,e.version,e.deleted,e.capturedAt,e.timeBasis,e.duplicateSuspected,e.duplicateOfId,e.institution);}
     }
-    public record Receipt(String status,Long id,BigDecimal amount,String merchant,String source,Instant receivedAt,boolean duplicate,boolean deleted,Instant capturedAt,String timeBasis,boolean duplicateSuspected,Long duplicateOfId){}
-    private Receipt receipt(LedgerService.Result result){var e=result.entry();return new Receipt("RECEIVED",e.id,e.amount,e.merchant,e.source,e.receivedAt,result.duplicate(),e.deleted,e.capturedAt,e.timeBasis,e.duplicateSuspected,e.duplicateOfId);}
-    @PostMapping("/api/transactions") public Receipt create(@AuthenticationPrincipal UserPrincipal user,@RequestBody LedgerService.Command request){return receipt(service.create(user.id(),"manual",request,false));}
-    @PostMapping("/api/ingest") public Receipt ingest(@AuthenticationPrincipal UserPrincipal user,HttpServletRequest servlet,@RequestBody IngestionRequest request){return receipt(ingestion.receive(user.id(),(Long)servlet.getAttribute("deviceId"),request));}
+    public record Receipt(String status,Long id,BigDecimal amount,String merchant,String source,Instant receivedAt,boolean duplicate,boolean deleted,Instant capturedAt,String timeBasis,boolean duplicateSuspected,Long duplicateOfId,String institution){}
+    private Receipt receipt(LedgerService.Result result){var e=result.entry();return new Receipt("RECEIVED",e.id,e.amount,e.merchant,e.source,e.receivedAt,result.duplicate(),e.deleted,e.capturedAt,e.timeBasis,e.duplicateSuspected,e.duplicateOfId,e.institution);}
+    @PostMapping("/api/transactions") public Receipt create(@AuthenticationPrincipal UserPrincipal user,@RequestBody LedgerService.Command request){return receipt(service.create(user.id(),"manual",request));}
     public record Page(List<View> items,int page,int size,long totalElements,int totalPages){}
     @GetMapping("/api/transactions") public Page list(@AuthenticationPrincipal UserPrincipal user,@RequestParam(defaultValue="0") int page,@RequestParam(defaultValue="20") int size,@RequestParam(required=false) String month,@RequestParam(required=false) String category,@RequestParam(defaultValue="false") boolean unsettled){
         if(page<0 || size<1 || size>100)throw Checks.bad("페이지 크기는 1~100이어야 합니다.");

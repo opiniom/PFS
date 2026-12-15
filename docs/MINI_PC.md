@@ -2,6 +2,8 @@
 
 ## 서버 전환
 
+> 현재 배포한 work/ops/pfs.jar는 실시간 수집 시점의 빌드다. 거래내역서 버전은 별도 검증 중이다. 배포 전 백업과 복구 계획을 확인한다. 새 JAR은 최초 기동 시 V4를 적용한다.
+
 작업 폴더는 C:\Users\tqtq1\Desktop\PFS다. Windows 로그인 시 시작프로그램 PFS-MiniPC.vbs가 scripts\Server.ps1을 숨김 실행한다. MySQL은 시스템 시작 시 자동 시작한다. 스크립트는 DB를 최대 120초 기다린다. 사용자가 로그인하지 않은 상태에서는 Java와 Ollama 자동 시작을 보장하지 않는다. 서비스 장애 자동 재시작은 구성하지 않았다.
 
 로그인 후 새 서버가 자동 시작된 것을 확인했다. 아래 명령은 수동 복구 시 사용한다. 8080은 H2이며 운영에는 필요하지 않다. 8081이 이미 사용 중이면 스크립트는 기존 프로세스를 건드리지 않는다.
@@ -54,4 +56,4 @@ $env:PFS_AI_MODEL='qwen3:8b'
 
 ## 보존 및 복구
 
-.\scripts\Backup-MySQL.ps1 은 TLS와 single-transaction으로 work/backups에 SQL 파일을 만든다. Git 제외만으로 백업이 암호화되지는 않는다. 접근 제한된 별도 매체에 사본을 보관하고 복구 연습은 분리한 새 DB에서 한다. 자동 백업 일정과 별도 매체 복제는 미구성이다. 전원 연결 시 절전은 사용 안 함이다. 재부팅 후 로그인, MySQL84와 Tailscale 상태, 위 로컬 상태 확인, 외부 기기 HTTPS 순서로 점검한다.
+.\scripts\Backup-MySQL.ps1 은 TLS와 single-transaction으로 work/backups에 SQL 파일을 만든다. Git 제외만으로 백업이 암호화되지는 않는다. 접근 제한된 별도 매체에 사본을 보관하고 복구 연습은 분리한 새 DB에서 한다. scripts/Install-BackupTask.ps1은 로그인한 계정으로 매일 03시 실행하는 작업을 등록한다. CIM 접근 제한으로 아직 등록되지 않았다. 별도 매체 복제와 보존 기간 관리는 미구성이다. 전원 연결 시 절전은 사용 안 함이다. 재부팅 후 로그인, MySQL84와 Tailscale 상태, 위 로컬 상태 확인, 외부 기기 HTTPS 순서로 점검한다.

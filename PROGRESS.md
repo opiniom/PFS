@@ -1,5 +1,16 @@
 # PFS 미니 PC 인수인계 · 2026-12-15
 
+## 거래내역서 기반 개발 · 2026-12-15
+
+- main f381a53의 기존 미커밋 변경 17개 파일을 archive/realtime-ingestion ca30f6a에 보존하고 feature/statement-based-ingestion에서 개발했다. 로컬 Git 작성자 미설정으로 두 로컬 커밋에만 PFS Local 별칭을 사용했다. 원격 Push, main 병합 및 기존 이력 변경 없음.
+- 실시간 수집 API, 기기 토큰, 안드로이드 모듈과 연결 화면은 기능 브랜치에서 제외했다. 과거 결제 클래스 간 참조로 첫 컴파일이 실패해 연결된 네 클래스를 테스트 전용으로 함께 옮겼다. 이전 데이터와 V1~V3 파일은 보존했다.
+- StatementParser, SyntheticCsv, StatementController, WeeklyController 및 H2/MySQL V4를 추가했다. Ledger, Accounts, Entries, Planning, Security, AiCoach, Models, 웹 UI, Gradle, 테스트와 docs를 갱신했다. 가상 데이터는 src/main/resources/static/example.csv에 있다. 전체 변경 목록은 git diff --name-status archive/realtime-ingestion HEAD로 확인한다.
+- [회귀·브라우저 결과](docs/TEST_REPORT.md) 격리 환경 73개 통과. [CSV 규격과 재통합 안내](docs/DEVELOPMENT.md) 및 [데모 실행법](README.md) 참조. Start-StatementDemo.ps1로 18083에서 새 화면과 health UP을 확인했다. XLSX와 PDF 형식 확장은 우선 검토만 진행했다. 실제 금융기관 도입에는 비식별 샘플과 필드 매핑 확인이 필요하다.
+- 기존 HTTPS health UP 및 Ollama 모델 2종 확인. 백업 work/backups/pfs-mysql-20261215-194453-311e78e7.sql 생성과 완료 표시 확인. Install-BackupTask.ps1은 CIM 접근 거부로 등록 실패했다. Windows 사용자 세션에서 등록과 복구 검증이 필요하다.
+- 운영 work/ops/pfs.jar와 pfs_local은 구버전이다. 운영 배포 전 복원 리허설과 전환 시점을 정하고, 실행 중인 서버를 중단한 상태에서만 교체한다. 기존 로그인 전 무인 기동, 장애 재시작, 노트북 데이터 이관, 친구 계정 권한 검증도 남았다.
+
+## 이전 서버 구축 기록
+
 ## HTTPS 연결 확인
 
 관리자 창에서 Tailscale 로그인과 Serve 백그라운드 설정 성공. tailnet 전용 443 → 127.0.0.1:8081 확인. Windows 서비스 시작 유형 자동. 미니 PC에서 인증서 검증 성공, HTTPS 루트 200, health UP 및 새 UI 확인. 기존 동일 경로 재실행 시 변경 없이 정상 종료하도록 수정했다. PowerShell 5.1 모의 설정 4건 통과. 사용자가 휴대폰 Wi-Fi를 끄고 LTE 또는 5G에서 Tailscale을 통해 PFS HTTPS 접속에 성공했다고 확인했다. 관리자 창에서 수정본 재실행과 친구 계정의 접근 제한은 미검증. 아래는 이전 기록이다.

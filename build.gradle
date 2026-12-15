@@ -41,5 +41,3 @@ tasks.named('test') {
 	useJUnitPlatform()
     jvmArgs "-javaagent:${configurations.mockitoAgent.singleFile}"
 }
-
-sourceSets { test { java { srcDir 'mobile/android/parser/src/main/java' } } }

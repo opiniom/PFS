@@ -1,46 +1,33 @@
-# PFS (Personal Financial Statement)
+# PFS · 주간 거래내역서와 자산 목표
 
-**동명대학교 인공지능응용학과** Java 웹 프로그래밍 기말 프로젝트로 개발 예정인 **AI 목표 코칭 기반 반응형 웹 가계부 서비스**입니다.  
-가계부의 모든 기본 기능을 PC·모바일 반응형 웹으로 제공하며, **목표(금액·차·건물) 및 기간(10개월·1년·10년) 기반 AI 달성 가능성·월 저축액 플래너**와 **실시간 AI 과소비 잔소리**, **지정 시간 일일 정산 & 미정산 이월 시스템**을 핵심 차별점으로 제공합니다.
+동명대학교 Java 웹 프로그래밍 프로젝트. 현재 자산과 기한을 정한 뒤, 매주 거래내역서를 확인하고 지난주 소비와 다음 주 계획을 비교하는 개인 가계부다.
 
-> 현재 회원별 가계부 웹앱과 모바일 수집 테스트 기반이 구현되어 있습니다. [실행·개발 안내](docs/DEVELOPMENT.md), [휴대폰 연결](docs/MOBILE.md), [API 안내](docs/TRANSACTION_API.md)를 참고하세요. 실제 카드 자동 수집과 운영 배포는 별도 검증이 필요합니다.
+**개발 브랜치** `feature/statement-based-ingestion` · **보존 브랜치** `archive/realtime-ingestion` (`ca30f6a`). 이 버전의 수집은 가상 CSV 확인 방식만 지원한다. 안드로이드 알림, 아이폰 단축어, 기기 토큰과 실시간 수신 경로를 제외했다. 기존 거래 관리, 수동 보정, 회원별 접근 제어, 예산, 목표, 정산과 월별 코칭은 유지한다.
 
-## 현재 구현 상태 (2026-12-15)
+## 미니 PC에서 가상 데이터로 확인하기
 
-- 구현: 회원 인증, 사용자별 거래 CRUD, 월별 집계·예산, 저축 목표, 정산 처리, 반복 거래 수동 반영, 규칙 기반 코칭.
-- 실행 환경: Java 17, Spring Boot 4.2, Spring Security/JPA, 정적 HTML·CSS·JavaScript, 로컬 MySQL 8.4 및 H2 테스트.
-- [미니 PC 운영](docs/MINI_PC.md) · [작업 기록](PROGRESS.md) · 로컬 Ollama 소비 코칭과 규칙 기반 대체 응답 구현. 로그인 후 8081에서 새 버전 실행 확인.
-- 진행 중: 모바일 수집 기반, PWA 및 배포 설정. 실제 결제 자동 수집·외부 배포·앱 종료 상태 푸시는 완료 범위가 아닙니다.
-- 검증: 일반 테스트 80개와 격리 MySQL 테스트 16개 통과. [검증 기록](docs/TEST_REPORT.md)
-- [학교 제출용 진행 보고서(PDF)](output/pdf/PFS_프로젝트_진행보고서_2026-12-10.pdf): 휴대폰 결제 자동 수집은 완료 범위에서 제외합니다. 커밋 현황은 보고서 작성 당시 기준입니다.
-- 새 환경에서 빠르게 실행: `./gradlew bootRun` (H2) 또는 PowerShell에서 `.\scripts\Start-PFS.ps1 -Database h2`. 로컬 MySQL 시작 스크립트는 별도 개인 설정이 필요합니다.
+Windows PowerShell에서 프로젝트 루트로 이동한다. Java 17 툴체인이 필요하다.
 
-아래 핵심 기능과 기술 스택은 초기 기획이며, 모두 구현되었다는 의미가 아닙니다. 현재 구현 범위는 위 내용과 개발 안내를 기준으로 확인하세요.
+~~~powershell
+.\gradlew.bat test bootJar
+if($LASTEXITCODE){throw 'Build failed'}
+.\scripts\Start-StatementDemo.ps1
+~~~
 
-## 핵심 기능 (초기 기획)
-### 기본 가계부 (Core Ledger)
-- **회원 관리**: Spring Security 기반 회원가입, 로그인/로그아웃
-- **수입·지출 & 고정지출 관리**: 거래 내역 CRUD, 반복 고정지출 관리, 다중 조건 검색·필터링
-- **캘린더 & 대시보드**: 월별 총 수입·지출·저축 요약 및 일별 내역 조회
-- **통계 시각화**: Chart.js 기반 카테고리별 지출 비율 및 월별 추이 그래프
-- **예산 관리**: 월별 목표 예산 설정 및 초과 경고
+1. http://127.0.0.1:18083 에서 가상 계정을 만든다. 이 데모는 메모리 H2를 사용한다. 종료하면 데이터가 사라진다.
+2. **예산과 목표**에서 현재 자산, 목표 자산, 기한을 등록한다.
+3. **거래내역서**에서 [가상 CSV](src/main/resources/static/example.csv)를 받아 선택하고 미리보기를 누른다. 실제 금융정보는 사용하지 않는다.
+4. 행별 유형과 금액을 검토한다. 예를 들어 가상식당 거래를 11,000원에서 10,500원으로 바꾼 뒤 10건 모두 저장한다.
+5. 2026-12-07~13 주간 수입 300,000원, 순지출 40,000원, 순자산 변화 추정 260,000원을 확인한다. 같은 파일을 다시 올리면 10건 모두 중복이다.
+6. 코칭을 요청하면 Java가 분석한 상태만 로컬 Ollama에 전달한다. 모델이 꺼져 있거나 답변이 유효하지 않으면 규칙 코칭을 표시한다.
 
-### 핵심 차별점 (AI 재무 코치 & 일일 정산)
-- **맞춤 시간 일일 정산 & 미정산 이월 (지속성·편리성)**: 사용자가 정한 시간에 하루의 수입·지출 용도를 한 번에 확인·정산하며, 놓친 날의 미정산 내역은 다음 날 정산 시간에 자동으로 모아 일괄 정산
-- **AI 목표 시뮬레이터**: 목표(금액, 내 차, 건물 등)와 기간(10개월, 1년, 10년 등)을 입력하면 달성 가능성(%)과 매월 권장 저축액, 절약 전략을 AI가 산출·제안
-- **AI 과소비 잔소리**: 예산 초과나 목표 저축 페이스 이탈 시, 설정한 목표와 연결해 현실적이고 유쾌한 잔소리/코칭 피드백 제공
+## 적용 범위
 
-## 기술 스택
-- **Backend**: Java 17, Spring Boot 4.2, Spring MVC, Spring Security, Spring Data JPA
-- **AI Integration**: LLM API (Gemini API 등) + Java 재무 계산 하이브리드 엔진
-- **Frontend**: Thymeleaf, HTML5, CSS3, JavaScript (ES6+), Bootstrap 5, Chart.js
-- **Database**: H2 (개발용) / MySQL 8.0 (시연·운영용)
-- **Build & Tools**: Gradle, Git & GitHub (`https://github.com/opiniom/PFS`)
+운영 8081 및 Tailscale은 기존 배포본이다. 개발 JAR은 배포하지 않았다. 운영 DB에 V4를 적용하기 전에 백업 복원과 전환 시점을 검토한다. 노트북 DB 이관은 미완료다.
 
-## 문서 및 산출물
-- 프로젝트 기획서: [docs/PLAN.md](docs/PLAN.md)
-- 중간 발표 자료(PPT): [docs/presentation/PFS_중간발표.pptx](docs/presentation/PFS_중간발표.pptx)
+- [개발 구조·CSV 규격·분석 공식](docs/DEVELOPMENT.md)
+- [인증과 API](docs/TRANSACTION_API.md) · [검증 기록](docs/TEST_REPORT.md)
+- [미니 PC 운영](docs/MINI_PC.md) · [MySQL](docs/MYSQL_LOCAL.md)
+- [진행 기록](PROGRESS.md) · [협업 규칙](AGENTS.md)
 
-## 팀원 (동명대학교 인공지능응용학과)
-- **변의겸**: Backend Core, DB/JPA 설계, Spring Security 인증, 일일 정산·이월 로직, AI 목표 시뮬레이터 & 과소비 잔소리 연동
-- **차승제**: 반응형 UI/UX (Bootstrap 5 + Thymeleaf), 수입·지출/고정지출 CRUD, 캘린더, 일일 정산 UI, Chart.js 통계 시각화
+기존 기획서와 발표 자료는 작성 당시의 기록이다. 변경 전 기능은 보존 브랜치에서 확인한다.

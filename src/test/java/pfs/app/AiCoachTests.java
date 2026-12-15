@@ -72,4 +72,17 @@ class AiCoachTests {
             server.verify();
         }
     }
+    @Test void weeklyFailureSendsOnlyDerivedSignalsAndReturnsEmpty(){
+        var builder=RestClient.builder();
+        var server=MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo("http://127.0.0.1:11434/api/chat"))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("주간 저축 부족")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("987654"))))
+            .andRespond(withServerError());
+        var n=new BigDecimal("987654");
+        var plan=new WeeklyController.Plan(n,2,n,n,n,n,n,n,"현재 흐름으로 부족");
+        var report=new WeeklyController.Report(null,null,1,n,n,n,Map.of(),null,null,1,java.util.List.of("CAFE"),plan,"");
+        assertTrue(new AiCoach(new MockEnvironment(),builder.build()).weekly(report).isEmpty());
+        server.verify();
+    }
 }

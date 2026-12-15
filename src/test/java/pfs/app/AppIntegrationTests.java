@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 class AppIntegrationTests {
     @Autowired WebApplicationContext context;
-    @Autowired Accounts accounts; @Autowired Devices devices; @Autowired Entries entries;
+    @Autowired Accounts accounts; @Autowired Entries entries;
     @Autowired PasswordEncoder encoder;
     MockMvc mvc; UserPrincipal alice,bob; JsonMapper json=JsonMapper.builder().build();
     static String passwordHash;
@@ -94,33 +94,6 @@ class AppIntegrationTests {
     @Test void concurrentDuplicatesHaveOneWinner()throws Exception{
         var pool=Executors.newFixedThreadPool(4);var ready=new CountDownLatch(4);var start=new CountDownLatch(1);
         try{List<Future<JsonNode>> futures=new ArrayList<>();for(int i=0;i<4;i++)futures.add(pool.submit(()->{ready.countDown();assertTrue(start.await(10,TimeUnit.SECONDS));return body(send("POST","/api/transactions",alice,payment("parallel"),200));}));assertTrue(ready.await(10,TimeUnit.SECONDS));start.countDown();Set<Long> ids=new HashSet<>();int winners=0;for(var f:futures){var r=f.get(20,TimeUnit.SECONDS);ids.add(r.get("id").asLong());if(!r.get("duplicate").asBoolean())winners++;}assertEquals(1,ids.size());assertEquals(1,winners);}finally{start.countDown();pool.shutdownNow();}
-    }
-    @Test void tokenIsHashedRevocableAndOnlyAllowsIngestion()throws Exception{
-        var created=body(send("POST","/api/devices",alice,Map.of("name","TEST PHONE"),200));String token=created.get("token").asText();long id=created.get("id").asLong();
-        assertEquals(Checks.hash(token),devices.findById(id).orElseThrow().tokenHash);
-        var p=payment("phone-event");p.put("source","APPLE_PAY");
-        mvc.perform(post("/api/ingest").header("Authorization","Bearer "+token).contentType("application/json").content(json(p))).andExpect(status().isOk());
-        mvc.perform(post("/api/ingest").header("Authorization","Bearer "+token).contentType("application/json").content(json(p))).andExpect(status().isOk()).andExpect(jsonPath("$.duplicate").value(true));
-        mvc.perform(get("/api/transactions").header("Authorization","Bearer "+token)).andExpect(status().isUnauthorized());
-        send("DELETE","/api/devices/"+id,bob,null,404);send("DELETE","/api/devices/"+id,alice,null,204);
-        mvc.perform(post("/api/ingest").header("Authorization","Bearer "+token).contentType("application/json").content(json(p))).andExpect(status().isUnauthorized());
-    }
-    @Test void iosNotificationRetriesAreIsolatedAndConflictSafe()throws Exception{
-        var token=body(send("POST","/api/devices",alice,Map.of("name","iPhone TEST"),200)).get("token").asText();
-        var p=payment("ios-test-001");p.put("source","IOS_NOTIFICATION");
-        for(boolean duplicate:List.of(false,true)){
-            mvc.perform(post("/api/ingest").header("Authorization","Bearer "+token).contentType("application/json").content(json(p)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.source").value("IOS_NOTIFICATION")).andExpect(jsonPath("$.duplicate").value(duplicate));
-        }
-        assertEquals(1,entries.findByOwnerIdAndDeletedFalseOrderByOccurredAtDescIdDesc(alice.id()).size());
-        assertEquals(0,entries.findByOwnerIdAndDeletedFalseOrderByOccurredAtDescIdDesc(bob.id()).size());
-        p.put("amount",6000);
-        mvc.perform(post("/api/ingest").header("Authorization","Bearer "+token).contentType("application/json").content(json(p))).andExpect(status().isConflict());
-    }
-    @Test void ingestionDoesNotAcceptSessionOrMissingCaptureAndEventId()throws Exception{
-        mvc.perform(post("/api/ingest").with(user(alice)).contentType("application/json").content(json(payment("session")))).andExpect(status().isForbidden());
-        var token=body(send("POST","/api/devices",alice,Map.of("name","TEST"),200)).get("token").asText();
-        mvc.perform(post("/api/ingest").header("Authorization","Bearer "+token).contentType("application/json").content("{\"amount\":5000,\"merchant\":\"TEST\",\"source\":\"APPLE_PAY\"}")).andExpect(status().isBadRequest());
     }
     @Test void summaryExcludesTransfersSubtractsRefundsAndUsesKoreanMonth()throws Exception{
         for(var kind:List.of("EXPENSE","INCOME","TRANSFER","REFUND")){var p=payment(kind);p.put("kind",kind);p.put("amount",kind.equals("REFUND")?1000:5000);p.put("occurredAt","2026-01-31T15:00:00Z");send("POST","/api/transactions",alice,p,200);}

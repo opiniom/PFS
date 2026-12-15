@@ -20,13 +20,13 @@ class MigrationPersistenceTests {
         Long owner,id;
         try(var app=new SpringApplicationBuilder(PfsApplication.class).profiles("local").run("--spring.main.web-application-type=none","--spring.datasource.url="+url)){
             var account=new Models.Account();account.email="persist@example.test";account.displayName="TEST";account.passwordHash="unused-test-hash";owner=app.getBean(Accounts.class).saveAndFlush(account).id;
-            id=app.getBean(LedgerService.class).create(owner,"manual",new LedgerService.Command(new BigDecimal("5000"),"PERSIST TEST","MANUAL","persist-event",null,null,null,null),false).entry().id;
+            id=app.getBean(LedgerService.class).create(owner,"manual",new LedgerService.Command(new BigDecimal("5000"),"PERSIST TEST","MANUAL","persist-event",null,null,null,null)).entry().id;
             assertEquals("LEGACY SYNTHETIC",app.getBean(JdbcTemplate.class).queryForObject("select merchant from payments where id=123",String.class));
         }
         try(var app=new SpringApplicationBuilder(PfsApplication.class).profiles("local").run("--spring.main.web-application-type=none","--spring.datasource.url="+url)){
             assertEquals("persist@example.test",app.getBean(Accounts.class).findById(owner).orElseThrow().email);
             assertEquals(id,app.getBean(LedgerService.class).find(owner,id).id);
-            var retry=app.getBean(LedgerService.class).create(owner,"manual",new LedgerService.Command(new BigDecimal("5000"),"PERSIST TEST","MANUAL","persist-event",null,null,null,null),false);
+            var retry=app.getBean(LedgerService.class).create(owner,"manual",new LedgerService.Command(new BigDecimal("5000"),"PERSIST TEST","MANUAL","persist-event",null,null,null,null));
             assertTrue(retry.duplicate());assertEquals(id,retry.entry().id);
             assertEquals(1,app.getBean(JdbcTemplate.class).queryForObject("select count(*) from payments",Integer.class));
             assertEquals(1,app.getBean(JdbcTemplate.class).queryForObject("select count(*) from ledger_entries",Integer.class));

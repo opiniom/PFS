@@ -21,7 +21,7 @@ public final class Checks {
     }
     public static String kind(String value) {
         if(value==null) return "EXPENSE";
-        if(!Set.of("EXPENSE","INCOME","TRANSFER","REFUND").contains(value)) throw bad("거래 종류를 확인해주세요.");
+        if(!Set.of("EXPENSE","INCOME","TRANSFER","REFUND","REMIT_IN","REMIT_OUT","SAVING","INVESTMENT","OWN_IN","OWN_OUT","SAVING_IN","INVESTMENT_IN").contains(value)) throw bad("거래 종류를 확인해주세요.");
         return value;
     }
     public static String category(String value) {

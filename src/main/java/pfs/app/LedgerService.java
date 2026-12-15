@@ -18,22 +18,18 @@ public class LedgerService {
     public record Command(BigDecimal amount,String merchant,String source,String eventId,String kind,String category,Instant occurredAt,String note){}
     public record Result(Models.Entry entry,boolean duplicate){}
     public static Instant now(){return Instant.now().truncatedTo(ChronoUnit.MICROS);}
-    public Result create(Long owner,String scope,Command request,boolean ingestion){
-        return create(owner,scope,request,ingestion,null);
-    }
-    public Result create(Long owner,String scope,Command request,boolean ingestion,Instant capturedAt){
+    public Result create(Long owner,String scope,Command request){
         BigDecimal amount=Checks.money(request.amount(),false);
         String merchant=Checks.text(request.merchant(),200,"가맹점"),kind=Checks.kind(request.kind()),category=Checks.category(request.category());
         String source=request.source()==null?"MANUAL":request.source();
-        if(!Set.of("MANUAL","APPLE_PAY","IOS_NOTIFICATION","ANDROID_NOTIFICATION","RECURRING").contains(source)) throw Checks.bad("수집 경로를 확인해주세요.");
-        if(ingestion && !Set.of("APPLE_PAY","IOS_NOTIFICATION","ANDROID_NOTIFICATION").contains(source)) throw Checks.bad("기기 수집 경로가 필요합니다.");
+        if(!(scope.equals("recurring") ? source.equals("RECURRING") : source.equals("MANUAL"))) throw Checks.bad("지원하지 않는 수집 경로입니다.");
         String event=request.eventId();
         if(event!=null && !event.matches("[A-Za-z0-9._:-]{1,128}")) throw Checks.bad("전송 ID는 영문·숫자 및 . _ : - 로 구성된 1~128자여야 합니다.");
         Instant occurred=request.occurredAt()==null?now():request.occurredAt();
         if(occurred.isBefore(Instant.parse("2000-01-01T00:00:00Z")) || occurred.isAfter(Instant.now().plus(1,ChronoUnit.DAYS))) throw Checks.bad("거래 시각을 확인해주세요.");
         if(request.note()!=null && request.note().length()>500) throw Checks.bad("메모는 500자 이하여야 합니다.");
         String key=event==null?null:Checks.hash(owner+"|"+scope+"|"+source+"|"+event);
-        String fingerprint=Checks.hash(amount+"\u0000"+merchant+"\u0000"+kind+"\u0000"+category+"\u0000"+Objects.toString(request.occurredAt(),"")+"\u0000"+Objects.toString(request.note(),"")+(capturedAt==null?"":"\u0000capturedAt="+capturedAt));
+        String fingerprint=Checks.hash(amount+"\u0000"+merchant+"\u0000"+kind+"\u0000"+category+"\u0000"+Objects.toString(request.occurredAt(),"")+"\u0000"+Objects.toString(request.note(),""));
         if(key!=null){var existing=entries.findByDedupKey(key);if(existing.isPresent())return replay(existing.get(),fingerprint);}
         var e=new Models.Entry();e.ownerId=owner;e.amount=amount;e.merchant=merchant;e.kind=kind;e.category=category;e.source=source;e.occurredAt=occurred;e.receivedAt=now();e.note=request.note();e.dedupKey=key;e.payloadHash=fingerprint;
         try{return new Result(entries.saveAndFlush(e),false);}catch(DataIntegrityViolationException ex){
