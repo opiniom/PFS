@@ -32,7 +32,7 @@ class SyntheticCsv implements StatementParser {
         return List.copyOf(result);
     }
 
-    private String suggest(String name) {
+    static String suggest(String name) {
         if(name.contains("카페")) return "CAFE";
         if(name.contains("식당")) return "FOOD";
         if(name.contains("교통")) return "TRANSPORT";

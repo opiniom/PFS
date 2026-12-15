@@ -17,7 +17,7 @@ async function csrf(){const r=await fetch('/api/auth/csrf',{cache:'no-store'});i
 async function api(path,options={}){
   const method=options.method||'GET',headers={...(options.headers||{})};
   if(method!=='GET'){if(!state.csrf)await csrf();headers[state.csrf.headerName]=state.csrf.token;}
-  if(options.body && !(options.body instanceof URLSearchParams) && !(options.body instanceof Blob)){headers['Content-Type']='application/json';options.body=JSON.stringify(options.body);}
+  if(options.body && !(options.body instanceof URLSearchParams) && !(options.body instanceof Blob) && !(options.body instanceof FormData)){headers['Content-Type']='application/json';options.body=JSON.stringify(options.body);}
   let response;try{response=await fetch('/api'+path,{...options,method,headers,cache:'no-store'});}catch(e){throw new Error('서버에 연결할 수 없습니다. 인터넷 연결과 PC 서버를 확인해주세요.');}
   const data=response.status===204?null:await response.json().catch(()=>null);
   if(!response.ok){if(response.status===401 && path!=='/auth/login'){showAuth();throw new Error('로그인이 필요합니다.');}throw new Error(data?.message || (response.status===403?'인증 시간이 지났습니다. 새로고침 후 다시 시도해주세요.':'요청을 처리하지 못했습니다.'));}
@@ -72,16 +72,22 @@ for(const [code,label] of Object.entries(kinds)){
 let previewDraft=null,weekRequest=0,uploadRequest=0;
 const fileBox=$('#statement-file'),review=$('#review'),weekDate=$('#week-date'),goalSelect=$('#week-goal');
 weekDate.value=weekDate.max=dateNow();
-function resetStatement(){
-  uploadRequest++;weekRequest++;previewDraft=null;review.hidden=true;fileBox.value='';
+function resetStatement(){xlsxAlias.value="생활비";
+  uploadRequest++;weekRequest++;previewDraft=null;review.hidden=true;fileBox.value='';resetExcel();
   for(const id of ['#statement-rows','#weekly-results','#weekly-feedback','#week-goal','#import-info'])$(id).replaceChildren();
   $('#weekly-ai').disabled=true;
 }
 function clearDraft(){
   uploadRequest++;previewDraft=null;review.hidden=true;$('#statement-rows').replaceChildren();$('#import-info').textContent='';
 }
-fileBox.onchange=clearDraft;
-$('#discard').onclick=()=>{clearDraft();fileBox.value='';};
+const unlock=$('#xlsx-unlock'),xlsxAlias=$('#xlsx-alias'),xlsxFields=$('#xlsx-fields');
+function resetExcel(){unlock.value='';xlsxFields.hidden=true;}
+fileBox.onchange=()=>{
+  clearDraft();resetExcel();
+  xlsxFields.hidden=!fileBox.files[0]?.name.toLowerCase().endsWith('.xlsx');
+};
+xlsxAlias.oninput=clearDraft;
+$('#discard').onclick=()=>{clearDraft();fileBox.value='';resetExcel();};
 function field(parent,title,value,type,choices){
   const label=element('label',title),input=element(choices?'select':'input');
   if(choices)for(const [key,text] of Object.entries(choices))input.add(new Option(text,key));
@@ -91,23 +97,36 @@ function field(parent,title,value,type,choices){
 function reviewRow(row,duplicate){
   const card=element('div',undefined,'statement-row'),toggle=element('input');
   toggle.type='checkbox';toggle.checked=!duplicate;toggle.disabled=duplicate;
-  const label=element('label',row.line+'행 · '+row.institution+' · '+(row.direction==='IN'?'입금':'출금')+(duplicate?' · 중복 제외':''));
+  const label=element('label',row.line+'행 · '+row.institution+' · '+(row.direction==='REVIEW'?'입출금 확인 필요':row.direction==='IN'?'입금':'출금')+(duplicate?' · 중복 제외':''));
   label.prepend(toggle);card.append(label);
   const time=field(card,'거래 일시 (한국)',row.time,'datetime-local');time.step=1;
   const merchant=field(card,'거래처',row.merchant,'text');merchant.maxLength=100;
   const amount=field(card,'금액 (원)',row.amount,'number');amount.min=1;amount.max=999999999999;
-  const options=Object.fromEntries(Object.entries(kinds).filter(([k])=>k!=='TRANSFER'&&incoming(k)===(row.direction==='IN')));
+  const unknown=row.direction==='REVIEW';
+  const options=Object.fromEntries(Object.entries(kinds).filter(([k])=>k!=='TRANSFER'&&(unknown||incoming(k)===(row.direction==='IN'))));
+  if(unknown)options['']='유형을 선택하세요';
   const kind=field(card,'거래 유형',row.kind,null,options),category=field(card,'분류',row.category,null,cats);
   toggle.onchange=()=>{for(const f of [time,merchant,amount,kind,category])f.disabled=!toggle.checked;};
   toggle.onchange();$('#statement-rows').append(card);
-  return ()=>toggle.checked?{...row,time:time.value,merchant:merchant.value,amount:amount.value,kind:kind.value,category:category.value}:null;
+  return ()=>toggle.checked?{...row,direction:incoming(kind.value)?"IN":"OUT",time:time.value,merchant:merchant.value,amount:amount.value,kind:kind.value,category:category.value}:null;
 }
 $('#preview').onclick=async e=>{
   clearDraft();const id=uploadRequest,file=fileBox.files[0],b=e.currentTarget;
-  if(!file||!file.name.toLowerCase().endsWith('.csv')||!file.size||file.size>524288)return toast('512 KiB 이하의 CSV 파일을 선택하세요.');
+  const excel=file?.name.toLowerCase().endsWith('.xlsx');
+  if(!file||(!excel&&!file.name.toLowerCase().endsWith('.csv'))||!file.size||file.size>(excel?2097152:524288))return toast('토스 XLSX 2 MiB 이하 또는 CSV 512 KiB 이하를 선택하세요.');
+  let options={method:'POST',headers:{'Content-Type':'text/csv'},body:file};
+  if(excel){
+    if(!xlsxAlias.value.trim())return toast('계좌 별칭을 입력하세요.');
+    const body=new FormData();
+    body.append('file',file,'statement.xlsx');
+    body.append('unlock',new Blob([unlock.value],{type:'application/octet-stream'}),'unlock');
+    body.append('alias',new Blob([xlsxAlias.value.trim()],{type:'text/plain;charset=UTF-8'}),'alias');
+    unlock.value='';
+    options={method:'POST',body};
+  }
   b.disabled=true;
   try{
-    const data=await api('/statements/preview',{method:'POST',headers:{'Content-Type':'text/csv'},body:file});
+    const data=await api('/statements/preview',options);
     if(id!==uploadRequest)return;
     const rows=data.rows.map(row=>reviewRow(row,data.duplicates.includes(row.line)));
     previewDraft={id:data.id,rows};
@@ -124,7 +143,7 @@ review.onsubmit=async e=>{
   try{
     const result=await api('/statements/confirm',{method:'POST',body:{id:previewDraft.id,confirmed:true,rows}});
     if(id!==uploadRequest)return;
-    clearDraft();fileBox.value='';weekDate.value=rows.map(r=>r.time.slice(0,10)).sort().pop();
+    clearDraft();fileBox.value='';resetExcel();weekDate.value=rows.map(r=>r.time.slice(0,10)).sort().pop();
     $('#import-info').textContent=result.added+'건 저장 · 추가 중복 '+result.duplicates+'건 제외';
     await loadWeek();
   }catch(err){notifyError(err);}finally{b.disabled=false;}

@@ -45,6 +45,24 @@ public class StatementController {
         var parser=parsers.stream().filter(p->p.accepts(lines.get(0))).findFirst()
             .orElseThrow(()->Checks.bad("지원하지 않는 양식입니다. 가상 CSV 예시를 확인하세요."));
         var rows=parser.parse(lines);
+        return prepare(user,request,rows);
+    }
+
+    @PostMapping(value="/preview",consumes="multipart/form-data")
+    public Preview excel(@AuthenticationPrincipal UserPrincipal user,HttpServletRequest request,
+            @RequestPart("file") org.springframework.web.multipart.MultipartFile file,
+            @RequestPart("unlock") org.springframework.web.multipart.MultipartFile unlock,
+            @RequestPart("alias") String alias) throws IOException {
+        if(file.getSize()>2097152 || unlock.getSize()>1024 || file.getOriginalFilename()==null ||
+                !file.getOriginalFilename().toLowerCase(Locale.ROOT).endsWith(".xlsx"))
+            throw Checks.bad("2 MiB 이하의 토스 XLSX를 선택하세요.");
+        byte[] secret=unlock.getBytes().clone();
+        try{
+            return prepare(user,request,TossWorkbook.parse(file.getBytes().clone(),new String(secret,StandardCharsets.UTF_8),alias));
+        }finally{Arrays.fill(secret,(byte)0);}
+    }
+
+    private Preview prepare(UserPrincipal user,HttpServletRequest request,List<Row> rows){
         var keys=new HashMap<Integer,String>();
         var bindings=new HashMap<Integer,String>();
         var duplicates=new HashSet<Integer>();
@@ -88,7 +106,8 @@ public class StatementController {
             if(raw==null || !lines.add(raw.line()) || !draft.keys().containsKey(raw.line()))
                 throw Checks.bad("미리보기 행 번호를 확인하세요.");
             var row=raw.checked();
-            if(!draft.bindings().get(row.line()).equals(binding(row))) throw Checks.bad("원본 식별 정보가 변경되었습니다.");
+            String expected=draft.bindings().get(row.line());
+            if(!expected.equals(binding(row)) && !expected.equals(Checks.hash(row.institution()+"|"+row.reference()+"|REVIEW"))) throw Checks.bad("원본 식별 정보가 변경되었습니다.");
             String key=draft.keys().get(row.line());
             if(!seen.add(key)) continue;
             var e=new Models.Entry();

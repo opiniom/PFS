@@ -2,7 +2,7 @@
 
 ## 서버 전환
 
-> 현재 배포한 work/ops/pfs.jar는 실시간 수집 시점의 빌드다. 거래내역서 버전은 별도 검증 중이다. 배포 전 백업과 복구 계획을 확인한다. 새 JAR은 최초 기동 시 V4를 적용한다.
+> 운영 MySQL에 V4를 적용했다. 8081 시작 시 work/ops/pfs.next.jar가 있으면 pfs.next.sha256과 대조하고 이전 JAR을 보관하며 교체한다. 전환 결과는 PROGRESS.md를 참고한다.
 
 작업 폴더는 C:\Users\tqtq1\Desktop\PFS다. Windows 로그인 시 시작프로그램 PFS-MiniPC.vbs가 scripts\Server.ps1을 숨김 실행한다. MySQL은 시스템 시작 시 자동 시작한다. 스크립트는 DB를 최대 120초 기다린다. 사용자가 로그인하지 않은 상태에서는 Java와 Ollama 자동 시작을 보장하지 않는다. 서비스 장애 자동 재시작은 구성하지 않았다.
 

@@ -20,6 +20,7 @@ repositories {
 configurations { mockitoAgent }
 
 dependencies {
+    implementation 'org.apache.poi:poi-ooxml:6.0.1'
     mockitoAgent('org.mockito:mockito-core') { transitive = false }
 	implementation 'org.springframework.boot:spring-boot-starter-security'
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'

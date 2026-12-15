@@ -1,5 +1,17 @@
 # PFS 미니 PC 인수인계 · 2026-12-15
 
+## 토스 XLSX · 2026-12-15
+
+추출된 비식별 구조를 바탕으로 Apache POI와 TossWorkbook, 업로드 UI 및 가상 파일 테스트를 추가했다. H2 및 격리 MySQL 8.4.9 테스트 77개 통과, 실패·제외 0개. Chrome 390px에서 잘못된 암호 거부, 동일 파일 재입력, 유형 선택, 가상 3건 저장 및 중복 3건 제외 확인. 재시도 시 테스트 입력 버퍼가 초기화되던 문제는 복사본 사용으로 수정했다. 실제 금융 파일은 업로드 테스트나 저장에 사용하지 않았다. 21:16 운영 mysql-local 기동 확인. 배포 JAR과 승인한 빌드의 SHA-256 일치. 로컬 8081과 Tailscale HTTPS 모두 200, health UP, XLSX 입력란과 app.js 해시 일치. 실제 토스 파일과 휴대폰 업로드는 미검증. DB 변경 없음.
+
+
+## 운영 전환 · 2026-12-15
+
+- 기존 배포 JAR과 후보 JAR은 Git 제외 work/ops/release-8a9c064에 보존했다. 별도 MySQL 13307에서 구버전 V3에 생성한 가상 계정·거래가 신버전 V4에서 유지됨을 확인하고 임시 DB 서버를 종료했다.
+- 운영 전환 직전 백업 work/backups/pfs-mysql-20261215-195345-89846471.sql의 덤프 완료 표시 확인. 운영 MySQL에 V4로 ledger_entries.institution nullable 열만 추가했다. Flyway V1~V4 성공. 변경 전후 업무 테이블 6개의 기존 열과 행별 해시를 비교해 일치 확인. 기존 원장 거래는 0건이었다. 노트북 DB는 이관하지 않았다.
+- 새 빌드를 127.0.0.1:18084에서 mysql-local로 기동해 health UP과 거래내역서 페이지를 확인 후 임시 서버 종료. 운영 환경에 가상 거래를 쓰지 않았다.
+- 19:55 운영 전환 완료. 8081 mysql-local 기동, 배포 JAR SHA-256 일치, V1~V4 성공 및 institution 열 확인. 로컬과 Tailscale HTTPS 모두 200, health UP, 거래내역서 화면과 주간 코칭 JS 일치. 전환 직전 추가 SQL 백업 완료 표시 확인. 실제 휴대폰에서 신규 화면 로그인과 업로드는 미검증.
+
 ## 거래내역서 기반 개발 · 2026-12-15
 
 - main f381a53의 기존 미커밋 변경 17개 파일을 archive/realtime-ingestion ca30f6a에 보존하고 feature/statement-based-ingestion에서 개발했다. 로컬 Git 작성자 미설정으로 두 로컬 커밋에만 PFS Local 별칭을 사용했다. 원격 Push, main 병합 및 기존 이력 변경 없음.
@@ -7,7 +19,7 @@
 - StatementParser, SyntheticCsv, StatementController, WeeklyController 및 H2/MySQL V4를 추가했다. Ledger, Accounts, Entries, Planning, Security, AiCoach, Models, 웹 UI, Gradle, 테스트와 docs를 갱신했다. 가상 데이터는 src/main/resources/static/example.csv에 있다. 전체 변경 목록은 git diff --name-status archive/realtime-ingestion HEAD로 확인한다.
 - [회귀·브라우저 결과](docs/TEST_REPORT.md) 격리 환경 73개 통과. [CSV 규격과 재통합 안내](docs/DEVELOPMENT.md) 및 [데모 실행법](README.md) 참조. Start-StatementDemo.ps1로 18083에서 새 화면과 health UP을 확인했다. XLSX와 PDF 형식 확장은 우선 검토만 진행했다. 실제 금융기관 도입에는 비식별 샘플과 필드 매핑 확인이 필요하다.
 - 기존 HTTPS health UP 및 Ollama 모델 2종 확인. 백업 work/backups/pfs-mysql-20261215-194453-311e78e7.sql 생성과 완료 표시 확인. Install-BackupTask.ps1은 CIM 접근 거부로 등록 실패했다. Windows 사용자 세션에서 등록과 복구 검증이 필요하다.
-- 운영 work/ops/pfs.jar와 pfs_local은 구버전이다. 운영 배포 전 복원 리허설과 전환 시점을 정하고, 실행 중인 서버를 중단한 상태에서만 교체한다. 기존 로그인 전 무인 기동, 장애 재시작, 노트북 데이터 이관, 친구 계정 권한 검증도 남았다.
+- 초기 개발 검증 당시 운영 JAR과 DB는 구버전이었다. 운영 배포 전 복원 리허설과 전환 시점을 정하고, 실행 중인 서버를 중단한 상태에서만 교체한다. 기존 로그인 전 무인 기동, 장애 재시작, 노트북 데이터 이관, 친구 계정 권한 검증도 남았다.
 
 ## 이전 서버 구축 기록
 

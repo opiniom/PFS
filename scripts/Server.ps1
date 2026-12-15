@@ -20,6 +20,7 @@ if($Stop){
         if(!(Test-Path $file)){continue}
         $record=Get-Content $file -Raw | ConvertFrom-Json
         $p=Get-Process -Id $record.id -ErrorAction SilentlyContinue
+        if(!$p -and (Test-LocalPort $(if($name -eq "ollama"){11434}else{$Port}))){throw "Cannot access running process for $name. Keeping PID record."}
         if($p){
             if($p.StartTime.ToUniversalTime().Ticks -ne $record.ticks -or $p.Path -ne $record.path){throw 'Process identity mismatch'}
             Stop-Process -InputObject $p
@@ -37,6 +38,13 @@ if(!$SkipAI -and !(Test-LocalPort 11434) -and (Test-Path work\ollama\ollama.exe)
 if(Test-LocalPort $Port){Write-Warning "Port $Port occupied, leaving existing process alone";return}
 for($i=0;$i -lt 60 -and !(Test-LocalPort 3306);$i++){Start-Sleep 2}
 if(!(Test-LocalPort 3306)){throw 'MySQL unavailable'}
+# Promote the verified build only after the original JVM has released the live JAR.
+if($Port -eq 8081 -and (Test-Path "$ops\pfs.next.jar")){
+    $expected=(Get-Content "$ops\pfs.next.sha256" -Raw).Trim()
+    if($expected -ne (Get-FileHash "$ops\pfs.next.jar" -Algorithm SHA256).Hash){throw 'Staged JAR checksum mismatch'}
+    $backup=Join-Path $ops ("pfs-before-"+[guid]::NewGuid().ToString('N')+".jar")
+    [IO.File]::Replace("$ops\pfs.next.jar","$ops\pfs.jar",$backup)
+}
 $config=Get-Content work\mysql-local.json -Raw -Encoding UTF8 | ConvertFrom-Json
 $jar=Resolve-Path 'work\ops\pfs.jar'
 $oldUser=$env:PFS_MYSQL_USER

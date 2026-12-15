@@ -161,4 +161,39 @@ class StatementTests {
         assertEquals(1,send(BASE+"/confirm",alice,one,200).get("added").asInt());
         assertEquals(1,preview(session,alice,sample,200).get("duplicates").size());
     }
+    JsonNode excel(byte[] bytes,String unlock,int code)throws Exception{
+        var result=mvc.perform(multipart(BASE+"/preview").file(new org.springframework.mock.web.MockMultipartFile("file","statement.xlsx","application/octet-stream",bytes))
+            .file("unlock",unlock.getBytes())
+            .file(new org.springframework.mock.web.MockMultipartFile("alias","alias","text/plain;charset=UTF-8","가상".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+            .session(session).with(user(alice)).with(csrf())).andExpect(status().is(code)).andReturn();
+        return bodyJson(result);
+    }
+    private JsonNode bodyJson(MvcResult result) throws Exception {
+        return json.readTree(result.getResponse().getContentAsByteArray());
+    }
+    @Test void encryptedTossPreviewIsPrivateAndReplaySafe() throws Exception {
+        String key=UUID.randomUUID().toString();
+        byte[] bytes=TossFixture.generate(key);
+        excel(bytes,"wrong",400);
+        var d=excel(bytes,key,200);
+        for(String restricted:List.of(key,"PRIVATE","012345678901","7654321","NEVER_IMPORT"))
+            assertFalse(d.toString().contains(restricted));
+        assertTrue(ledger.all(alice.id()).isEmpty());
+        assertEquals("토스 · 가상",d.at("/rows/0/institution").asString());
+        assertEquals("CAFE",d.at("/rows/0/category").asString());
+        assertEquals("OUT",d.at("/rows/0/direction").asString());
+        assertEquals(4500,d.at("/rows/0/amount").asInt());
+        assertEquals("IN",d.at("/rows/1/direction").asString());
+        assertEquals("REVIEW",d.at("/rows/2/direction").asString());
+        send(BASE+"/confirm",alice,confirm(d),400);
+        assertTrue(ledger.all(alice.id()).isEmpty());
+        d.at("/rows/2").asObject().put("kind","OWN_IN").put("direction","IN");
+        assertEquals(3,send(BASE+"/confirm",alice,confirm(d),200).get("added").asInt());
+        assertEquals(3,excel(bytes,key,200).get("duplicates").size());
+    }
+
+    @Test void plainTossAndCorruptFile() throws Exception{
+        excel(new byte[70],"",400);
+        assertEquals(3,excel(TossFixture.generate(""),"",200).get("rows").size());
+    }
 }

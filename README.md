@@ -2,7 +2,7 @@
 
 동명대학교 Java 웹 프로그래밍 프로젝트. 현재 자산과 기한을 정한 뒤, 매주 거래내역서를 확인하고 지난주 소비와 다음 주 계획을 비교하는 개인 가계부다.
 
-**개발 브랜치** `feature/statement-based-ingestion` · **보존 브랜치** `archive/realtime-ingestion` (`ca30f6a`). 이 버전의 수집은 가상 CSV 확인 방식만 지원한다. 안드로이드 알림, 아이폰 단축어, 기기 토큰과 실시간 수신 경로를 제외했다. 기존 거래 관리, 수동 보정, 회원별 접근 제어, 예산, 목표, 정산과 월별 코칭은 유지한다.
+**개발 브랜치** `feature/statement-based-ingestion` · **보존 브랜치** `archive/realtime-ingestion` (`ca30f6a`). 이 브랜치는 토스 XLSX와 가상 CSV의 미리보기·확인 저장을 지원한다. 토스 양식은 가상 파일로 검증했다. 안드로이드 알림, 아이폰 단축어, 기기 토큰과 실시간 수신 경로를 제외했다. 기존 거래 관리, 수동 보정, 회원별 접근 제어, 예산, 목표, 정산과 월별 코칭은 유지한다.
 
 ## 미니 PC에서 가상 데이터로 확인하기
 
@@ -23,7 +23,7 @@ if($LASTEXITCODE){throw 'Build failed'}
 
 ## 적용 범위
 
-운영 8081 및 Tailscale은 기존 배포본이다. 개발 JAR은 배포하지 않았다. 운영 DB에 V4를 적용하기 전에 백업 복원과 전환 시점을 검토한다. 노트북 DB 이관은 미완료다.
+운영 DB는 V4 전환과 기존 데이터 검증을 마쳤다. 8081 및 HTTPS 전환 상태는 [운영 기록](PROGRESS.md)을 참고한다. 노트북 DB 이관은 미완료다.
 
 - [개발 구조·CSV 규격·분석 공식](docs/DEVELOPMENT.md)
 - [인증과 API](docs/TRANSACTION_API.md) · [검증 기록](docs/TEST_REPORT.md)
